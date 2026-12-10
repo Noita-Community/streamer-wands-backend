@@ -1,0 +1,7 @@
+# Keeps the workflow's SHA-pinned actions current.
+version: 2
+updates:
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
