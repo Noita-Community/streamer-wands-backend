@@ -35,27 +35,47 @@ function str_to_table(data)
     return ret
 end
 
-function get_wands()
-    local childs = EntityGetAllChildren(get_player())
-    local inven = nil
-    if childs ~= nil then
-        for _, child in ipairs(childs) do
-            if EntityGetName(child) == "inventory_quick" then
-                inven = child
-            end
+-- The children of an inventory (or a wand's spells) in the order of their slots in the game.
+-- Entities keep their children in the order they were added, which stops matching the slots
+-- once things are moved, dropped or picked up again. Children without an ItemComponent have no
+-- slot and are left out. Never nil.
+function children_by_slot(parent)
+    local slotted = {}
+    for i, child in ipairs(EntityGetAllChildren(parent) or {}) do
+        local item_comp = EntityGetFirstComponentIncludingDisabled(child, "ItemComponent")
+        if item_comp ~= nil then
+            local x, y = ComponentGetValue2(item_comp, "inventory_slot")
+            table.insert(slotted, { entity = child, x = x or 0, y = y or 0, i = i })
         end
     end
-    local wands = {}
-    if inven ~= nil then
-        local items = EntityGetAllChildren(inven)
-        for _, child_item in ipairs(items) do
-            if EntityHasTag(child_item, "wand") then
-                wands[_] = child_item
-            end
+    table.sort(slotted, function(a, b)
+        if a.x ~= b.x then
+            return a.x < b.x
         end
+        if a.y ~= b.y then
+            return a.y < b.y
+        end
+        return a.i < b.i
+    end)
+    local children = {}
+    for _, s in ipairs(slotted) do
+        table.insert(children, s.entity)
     end
+    return children
+end
 
-    return wands or nil
+-- The wands in the quick inventory, in slot order. Never nil.
+function get_wands()
+    local wands = {}
+    local inven = get_items()
+    if inven ~= nil then
+        for _, child_item in ipairs(children_by_slot(inven)) do
+            if EntityHasTag(child_item, "wand") then
+                table.insert(wands, child_item)
+            end
+        end
+    end
+    return wands
 end
 
 function get_perks()
@@ -221,7 +241,7 @@ function get_wand_stats(id)
 end
 
 function get_wand_spells(id)
-    local childs = EntityGetAllChildren(id)
+    local childs = children_by_slot(id)
     local always_cast = {}
     local deck = {}
     if childs ~= nil then
@@ -261,10 +281,7 @@ function get_inventory_spells()
     end
 
     local inventory = {}
-    local inven_slots = EntityGetAllChildren(inven)
-    if inven_slots == nil then
-        return
-    end
+    local inven_slots = children_by_slot(inven)
 
     local last_slot = 0
     for _, child in ipairs(inven_slots) do
@@ -299,11 +316,7 @@ function get_inventory_items()
     end
 
     local inventory = {}
-    local item_inven_slots = EntityGetAllChildren(items_inven)
-
-    if item_inven_slots == nil then
-        return
-    end
+    local item_inven_slots = children_by_slot(items_inven)
 
     local nonwand = {}
     for i, child in ipairs(item_inven_slots) do
