@@ -49,12 +49,12 @@ Tests cover what decides behaviour. Layout and styling are not tested; check the
 
 ### CI
 
-`.github/workflows/build.yml` runs on every push to `main` and every pull request, unless it changes only `docs/` or Markdown, and weekly to pick up base-image patches. It runs the checks above, builds the image, starts it once to see that it answers `/healthz`, and on `main` of the Noita-Community repository (not forks) publishes it as `ghcr.io/noita-community/streamer-wands-backend:stable` and `:<date>-<commit>`. Pull requests publish nothing.
+`.github/workflows/build.yml` runs on every push to `main` and `dev` and every pull request, unless it changes only `docs/` or Markdown, and weekly to pick up base-image patches. It runs the checks above, builds the image, starts it once to see that it answers `/healthz`, and publishes it, signed: `main` as `ghcr.io/noita-community/streamer-wands-backend:stable` and `:<date>-<commit>`, `dev` as `:dev` and `:dev-<commit>`. Pull requests publish nothing.
 
 Try changes to the workflow locally with [act](https://github.com/nektos/act) before pushing them. It needs Docker, and skips publishing. Leave out `--bind`: it runs the job as root in your checkout, leaving root-owned files in `node_modules/` and `dist/`.
 
 ```
-act push -j build -P ubuntu-24.04=catthehacker/ubuntu:act-24.04
+act push -j test -P ubuntu-24.04=catthehacker/ubuntu:act-24.04
 ```
 
 ## The data model
