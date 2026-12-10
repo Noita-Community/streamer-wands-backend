@@ -1,21 +1,27 @@
-# Checks the code, builds the production image, and publishes it to ghcr.io.
-#   - every push to main and every pull request, unless it changes only docs/ or Markdown files:
-#     typecheck, unit tests, frontend build, integration tests, then the image, started once to see
-#     that it answers /healthz. Pull requests publish nothing.
+# Checks the code, builds the production image, and publishes it to ghcr.io, signed.
+#   - every push to main and dev, and every pull request, unless it changes only docs/ or
+#     Markdown files: typecheck, unit tests, frontend build, integration tests; then the image,
+#     started with dummy secrets until it answers /healthz. Pull requests publish nothing.
 #   - weekly (Sunday 06:00 UTC) and by hand (Actions > build > Run workflow): the same with fresh
-#     base images, so Node and Debian patches get in. Hosts pull it when the operator says so
-#     (ops/update.sh).
-# Only the Noita-Community repository publishes; forks run the checks and stop there.
-# Published tags: `stable` (what deployments run) and `<date>-<commit>` (for rollbacks). A failure
-# publishes nothing; GitHub e-mails it. Locally: act (docs/developing.md#ci).
+#     base images, so Node and Debian patches get in.
+# Published tags, the immutable one pushed and signed (cosign, keyless: this workflow's identity)
+# before the floating one moves:
+#   main → <date>-<commit>, then stable
+#   dev  → dev-<commit>, then dev
+# After each publish, old versions are deleted: kept are what stable and dev point to and the
+# newest three of each. Building, publishing and pruning are the Moist-Mob/ci actions.
+#
+# Pull requests from forks run the checks and the image build with a read-only token and no
+# secrets, and publish nothing (`pull_request`, never `pull_request_target`). A failure publishes
+# nothing; GitHub e-mails it. Locally: act (docs/developing.md#ci).
 name: build
 
 on:
     push:
-        branches: [main]
+        branches: [main, dev]
         paths-ignore: ['docs/**', '**/*.md']
     pull_request:
-        branches: [main]
+        branches: [main, dev]
         paths-ignore: ['docs/**', '**/*.md']
     schedule:
         - cron: '0 6 * * 0'
@@ -27,19 +33,17 @@ concurrency:
 
 permissions:
     contents: read
-    packages: write
-
-env:
-    IMAGE: ghcr.io/noita-community/streamer-wands-backend
 
 jobs:
-    build:
+    test:
         runs-on: ubuntu-24.04
         timeout-minutes: 30
         steps:
-            - uses: actions/checkout@v5
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
 
-            - uses: actions/setup-node@v5
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: 26
 
@@ -68,51 +72,40 @@ jobs:
                   pnpm exec playwright install --with-deps chromium
                   pnpm test:integration
 
-            - name: Build the production image (fresh base image)
-              run: |
-                  docker build --pull \
-                    --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
-                    --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-                    --tag swb:ci .
+    image:
+        needs: test
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        permissions:
+            contents: read
+            packages: write
+            id-token: write # keyless signing
+        outputs:
+            image: ${{ steps.image.outputs.image }}
+            tags: ${{ steps.image.outputs.tags }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false # no token on disk during the build
+            - id: image
+              uses: Moist-Mob/ci/image@e61018e7ea223608fee97c12d2104a01b3e1952c # v1.0.0
+              with:
+                  # Dummy secrets and a throwaway database, read-only and not as root.
+                  smoke-args: >-
+                      --user 1000:1000 --read-only --tmpfs /tmp
+                      -e PUBLIC_URL=http://localhost:3000 -e DB_PATH=/tmp/onlywands.sqlite
+                      -e TWITCH_CLIENT_ID=ci -e TWITCH_CLIENT_SECRET=ci -e JWT_SECRET=ci -e SESSION_SECRET=ci
+                  token: ${{ secrets.GITHUB_TOKEN }}
 
-            # Started as ops/config.sh starts it, with dummy secrets and a throwaway database. Files are
-            # copied in rather than mounted, because under act the daemon cannot see this job's paths.
-            - name: The image starts and answers /healthz
-              run: |
-                  source ops/config.sh
-                  PUBLIC_URL=http://localhost:3000
-                  LOG_LEVEL=info
-                  server_env 3000 /tmp/onlywands.sqlite /tmp/secrets
-                  env_flags=()
-                  for setting in "${SERVER_ENV[@]}"; do env_flags+=(--env "$setting"); done
-
-                  secrets="$(mktemp -d)"
-                  for name in "${SECRET_FILES[@]}"; do echo "ci-$name" >"$secrets/$name"; done
-                  chmod 755 "$secrets" && chmod 644 "$secrets"/*
-
-                  docker create --name swb-ci "${env_flags[@]}" swb:ci >/dev/null
-                  docker cp "$secrets" swb-ci:/tmp/secrets
-                  docker start swb-ci >/dev/null
-                  for _ in $(seq 45); do
-                    status="$(docker inspect --format '{{.State.Health.Status}}' swb-ci)"
-                    [ "$status" = healthy ] && break
-                    [ "$(docker inspect --format '{{.State.Running}}' swb-ci)" = true ] || break
-                    sleep 2
-                  done
-                  docker logs swb-ci
-                  [ "$status" = healthy ] || { echo "the image did not become healthy (status: $status)" >&2; exit 1; }
-
-            - name: Stop the image
-              if: always()
-              run: docker rm -f swb-ci >/dev/null 2>&1 || true
-
-            - name: Publish
-              if: github.repository == 'Noita-Community/streamer-wands-backend' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !env.ACT
-              run: |
-                  echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-                  tag="$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
-                  docker tag swb:ci "$IMAGE:$tag"
-                  docker tag swb:ci "$IMAGE:stable"
-                  docker push "$IMAGE:$tag"
-                  docker push "$IMAGE:stable"
-                  echo "published $IMAGE:stable = $IMAGE:$tag"
+    prune:
+        needs: image
+        if: needs.image.outputs.tags != ''
+        runs-on: ubuntu-24.04
+        permissions:
+            packages: write
+        steps:
+            - uses: Moist-Mob/ci/prune@e61018e7ea223608fee97c12d2104a01b3e1952c # v1.0.0
+              with:
+                  image: ${{ needs.image.outputs.image }}
+                  keep: '3' # releases and dev builds
+                  token: ${{ secrets.GITHUB_TOKEN }}
