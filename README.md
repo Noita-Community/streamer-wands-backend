@@ -17,7 +17,7 @@ No future feature development is planned by the maintainer, but pull requests ar
 This repository holds the website, its server, and the mod itself (in [mod](mod)).
 
 - [docs/developing.md](docs/developing.md): how it fits together, and how to run it locally, including working on the mod
-- [docs/operating.md](docs/operating.md): setting up a host, deploying, updating, backups
+- [docs/operating.md](docs/operating.md): what running the image needs: configuration, data and secrets
 - [docs/future-work.md](docs/future-work.md): known gaps and ideas nobody has scheduled
 
 # Contributors

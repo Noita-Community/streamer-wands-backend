@@ -1,6 +1,6 @@
 # Developing Streamer Wands
 
-What a new contributor needs to find their way around. Each file starts with a comment saying what it is for, and types are in the code, not here. For running the site, see [operating.md](operating.md).
+What a new contributor needs to find their way around. Each file starts with a comment saying what it is for, and types are in the code, not here. For running the image, see [operating.md](operating.md).
 
 ## The system
 
@@ -20,21 +20,21 @@ The game dumps a snapshot of the player's state to the server every few seconds,
 | `mod/`               | The Lua mod, unchanged from what streamers have installed.                                                                   |
 | `releases/`          | One zip per mod version on offer, committed. Made by `pnpm release` (`scripts/pack-mod.ts`).                                 |
 | `test/`              | Vitest. `test/web/` tests the page's logic directly; `*.integration.test.ts` drive a real browser.                           |
-| `ops/`               | The deployment scripts, the nginx example, and what each deployment is.                                                      |
 | `.github/workflows/` | CI: the checks below, then the image, published to ghcr.io.                                                                  |
 
 ## Run it locally
 
 You need Node 26, pnpm, and a Twitch application of your own with `http://localhost:3000/auth/twitch/callback` registered as a redirect URL.
 
+Put the Twitch application's client id and secret in `secrets/twitch_client_id` and `secrets/twitch_client_secret`, one value per file. Then:
+
 ```
-ops/setup.sh local --generate-secrets    # then put the Twitch client id and secret in secrets/
 pnpm install
-pnpm build                               # or pnpm build:watch alongside
+pnpm build          # or pnpm build:watch alongside
 pnpm dev
 ```
 
-`pnpm dev` restarts the server when its sources change. The frontend is not rebuilt by it.
+`pnpm dev` (`scripts/dev.sh`) generates the other secrets the first time, keeps the database in `data/`, and restarts the server when its sources change. The frontend is not rebuilt by it.
 
 To work on the mod: change `mod/`, run `pnpm release`, restart `pnpm dev`, and download the mod from your local site. The download's `files/ws/host.lua` points at the site it came from, so the mod connects to your local server. Do not commit a real token in `mod/token.lua`.
 
@@ -99,7 +99,7 @@ A viewer URL is always a name, never an id. It resolves by `login` first, then b
 - **The server's TypeScript must survive type stripping.** No enums, namespaces or parameter properties; `erasableSyntaxOnly` enforces this.
 - **sqlite is as strict as it can be made:** `STRICT` tables, foreign keys on, JSON columns checked with `json_valid`, and every timestamp an `INTEGER` of unix milliseconds named `*_at`. Each snapshot is one JSON column on the streamer's row.
 - **Nothing is served from the host's disk.** nginx caches `/static/` from the server's own `Cache-Control` headers. Serving from disk was tried and dropped: the built files exist only inside the image, and pages and files could disagree between deploys.
-- **Configuration is explicit.** `config.ts` is given the environment, reads a fixed list of variables (with `NAME_FILE` for secrets), and reports every problem at once. The environment is defined only in `server_env` in `ops/config.sh`.
+- **Configuration is explicit.** `config.ts` is given the environment, reads a fixed list of variables (with `NAME_FILE` for secrets), and reports every problem at once. `scripts/dev.sh` sets the environment for local development, and [operating.md](operating.md#configuration) lists it for the image.
 
 ## Conventions
 
