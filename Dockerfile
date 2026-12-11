@@ -2,9 +2,8 @@
 #
 # The server has no build step of its own; Node runs its TypeScript sources directly.
 #
-# Built and published by CI (.github/workflows/build.yml) and run by ops/update.sh, or built
-# from a checkout by ops/rebuild.sh and run by ops/reload.sh. The environment is defined in
-# ops/config.sh.
+# Built and published by CI (.github/workflows/build.yml). What running it needs is in
+# docs/operating.md.
 
 FROM node:26-slim AS base
 WORKDIR /app
@@ -37,9 +36,7 @@ COPY server ./server
 COPY --from=build /app/releases ./releases
 COPY --from=build /app/dist/web ./dist/web
 
-# The database and the secrets are directories of the clone, mounted at /data and /run/secrets.
-# ops/config.sh runs the container as the user who owns them. Run any other way, it is at least
-# not root.
+# The database lives in /data, a mounted directory the container's user can write.
 USER node
 EXPOSE 3000
 

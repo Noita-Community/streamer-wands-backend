@@ -2,8 +2,8 @@
 // /static/ on the site.
 //
 // The Cache-Control headers are written for a caching proxy as much as for browsers. In
-// production nginx sits in front and keeps its own copy of whatever these headers allow (see
-// ops/nginx.conf.example), so most requests for these files never reach this server.
+// production a caching proxy sits in front and keeps its own copy of whatever these headers
+// allow, so most requests for these files never reach this server.
 //
 // Files under /static/assets/ have a content hash in their name, so they are served as
 // immutable. The rest (fonts, images) keep their names when they change, so they are cacheable
