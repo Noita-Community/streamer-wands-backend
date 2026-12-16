@@ -5,7 +5,8 @@
 # Built and published by CI (.github/workflows/build.yml). What running it needs is in
 # docs/operating.md.
 
-FROM node:26-slim AS base
+# From Google's mirror of Docker Hub: CI on shared runners gets locked out of Docker Hub.
+FROM mirror.gcr.io/library/node:26-slim AS base
 WORKDIR /app
 # Keep in step with the pnpm version the lockfile was written by.
 RUN npm install --global pnpm@12.15.0
