@@ -1,0 +1,3 @@
+# Minimum versions in the built image: CI fails the build, and publishes nothing, below them.
+# Raise one after a security release (with why), then rebuild. Format: Moist-Mob/ci min-versions.
+node 26.15.1  # JSON.parse fix (December 2026)
