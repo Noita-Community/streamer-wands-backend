@@ -24,7 +24,7 @@
         "fast-xml-parser": "^5.12.1",
         "jsonwebtoken": "^9.0.2",
         "jszip": "^3.10.2",
-        "semver": "^7.8.5",
+        "semver": "^7.8.6",
         "ws": "^8.23.0"
     },
     "devDependencies": {
@@ -37,7 +37,7 @@
         "preact": "^11.0.0",
         "prettier": "^3.6.2",
         "typescript": "^5.9.3",
-        "vite": "^8.3.3",
+        "vite": "^8.3.7",
         "vitest": "^5.0.3"
     }
 }
