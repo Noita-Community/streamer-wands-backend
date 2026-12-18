@@ -88,8 +88,9 @@ jobs:
               with:
                   persist-credentials: false # no token on disk during the build
             - id: image
-              uses: Moist-Mob/ci/image@e61018e7ea223608fee97c12d2104a01b3e1952c # v1.0.0
+              uses: Moist-Mob/ci/image@7b4a2906a233717fbc4350c6c6384324f096b17c # v1.2.0
               with:
+                  min-versions: .github/min-versions # fails the build below these
                   # Dummy secrets and a throwaway database, read-only and not as root.
                   smoke-args: >-
                       --user 1000:1000 --read-only --tmpfs /tmp
@@ -104,7 +105,7 @@ jobs:
         permissions:
             packages: write
         steps:
-            - uses: Moist-Mob/ci/prune@e61018e7ea223608fee97c12d2104a01b3e1952c # v1.0.0
+            - uses: Moist-Mob/ci/prune@7b4a2906a233717fbc4350c6c6384324f096b17c # v1.2.0
               with:
                   image: ${{ needs.image.outputs.image }}
                   keep: '3' # releases and dev builds
