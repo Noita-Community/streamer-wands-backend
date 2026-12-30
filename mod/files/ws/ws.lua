@@ -2,8 +2,8 @@ dofile("mods/streamer_wands/files/scripts/utils.lua")
 if not async then
     dofile("mods/streamer_wands/files/scripts/coroutines.lua")
 end
-dofile_once("mods/streamer_wands/files/lib/pollnet.lua")
 dofile("mods/streamer_wands/files/ws/host.lua")
+wslib = ApiMod.get("pollnet")
 
 local main_socket = wslib.open_ws(HOST_URL)
 local reconnect = false
