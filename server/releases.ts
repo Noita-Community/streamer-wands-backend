@@ -55,13 +55,6 @@ export function loadReleases(options: {
     }
     if (zips.size === 0) throw new Error(`no mod releases in ${dir}`);
 
-    // The mod appends its token to make the full address.
-    const hostLua = [
-        'local token = dofile("mods/streamer_wands/token.lua")',
-        `HOST_URL = "${websocketOrigin(publicUrl)}/" .. token`,
-        '',
-    ].join('\n');
-
     return {
         /** Every version there is, newest first. */
         versions: semver.rsort([...zips.keys()]),
@@ -74,7 +67,8 @@ export function loadReleases(options: {
             zip.file(`${FOLDER}/token.lua`, `return "${token}"`);
             zip.file(`${FOLDER}/version.lua`, `return "${version}"`);
             zip.file(`${FOLDER}/stats.lua`, statsLua ?? 'stats = {}');
-            zip.file(`${FOLDER}/files/ws/host.lua`, hostLua);
+	    // The mod appends its token to make the full address.
+            zip.file(`${FOLDER}/files/ws/host.secret`, `${websocketOrigin(publicUrl)}/${token}`);
             // DEFLATE is how the releases are compressed, and naming it here is what makes
             // JSZip copy their entries through untouched rather than inflate them.
             return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });

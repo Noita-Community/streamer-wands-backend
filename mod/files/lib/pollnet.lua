@@ -19,6 +19,13 @@ local function init()
     [6] = "newclient"
   }
 
+  local HOST_URL
+  for line in io.lines("mods\\streamer_wands\\files\\ws\\host.secret") do
+    assert(HOST_URL == nil, "host.secret has multiple lines?")
+    HOST_URL = line
+  end
+  assert(HOST_URL, "host.secret is empty?")
+
   local pollnet = ffi.load("mods\\streamer_wands\\bin\\pollnet")
   local _ctx = nil
 
@@ -68,14 +75,10 @@ local function init()
   local socket_mt = {}
   socket_mt.__index = socket_mt
 
-  local function open_ws(url)
-    if type(url) ~= "string" then error("URL must be a string") end
-    if url ~= "wss://onlywands.com/" and url ~= "wss://dev.onlywands.com" then
-      error("URL " .. url .. " not recognised")
-    end
+  local function open_ws()
     init_ctx()
     local real = setmetatable({}, socket_mt)
-    real._socket = pollnet.pollnet_open_ws(_ctx, url)
+    real._socket = pollnet.pollnet_open_ws(_ctx, HOST_URL)
     real._status = "unpolled"
     -- Use a dummy object to prevent malicious code from, for instance, editing
     -- real._socket, and controlling input to the FFI.
