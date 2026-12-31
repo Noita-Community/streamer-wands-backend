@@ -1,7 +1,7 @@
 // The mod token: how a mod proves which streamer it belongs to.
 //
 // When a streamer downloads the mod, the server signs a JWT identifying their Twitch account and
-// writes it into the zip as token.lua. When the mod connects, that JWT is the websocket URL's
+// writes it into the zip (see releases.ts). When the mod connects, that JWT is the websocket URL's
 // path. Verifying it is the whole of "who is this socket".
 //
 // The format cannot change without every streamer downloading the mod again, because each

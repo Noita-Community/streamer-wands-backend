@@ -1,3 +1,37 @@
+-- Whether a "safe" mod is above this one in the mod list. Noita runs the mods
+-- from the top down, so such a mod could have replaced any of our files, and be
+-- running its own code with our access to the computer. "Unsafe" mods have that
+-- access anyway, so they may be above us.
+--
+-- This is only good for advising users with harmless mods. A malicious mod above
+-- us can replace this code too, so "false" does not mean that all is well, and
+-- nothing we show should suggest that it does.
+--
+-- It has to be here, before pollnet removes io, and not in a file of its own, as
+-- dofile would also run whatever other mods appended to that file.
+local function has_safe_mod_above()
+    for _, mod_id in ipairs(ModGetActiveModIDs()) do
+        if mod_id == "streamer_wands" then return false end
+        -- Noita does not let ModTextFileGetContent read mod.xml.
+        local file = io.open("mods/" .. mod_id .. "/mod.xml")
+        -- Mods from the Steam Workshop are elsewhere. Noita does not allow unsafe
+        -- mods there, so they count as safe.
+        if not file then return true end
+        local xml = file:read("*a")
+        file:close()
+        -- Noita's template for mod.xml has the attribute in a comment.
+        xml = xml:gsub("<!%-%-.-%-%->", "")
+        if not xml:find('request_no_api_restrictions%s*=%s*"1"') then return true end
+    end
+    return false
+end
+-- It is only advice, so if it fails, carry on without it.
+local checked, safe_mod_above = pcall(has_safe_mod_above)
+
+-- pollnet MUST BE THE FIRST DOFILE as after the first dofile completes, arbitrary
+-- code from other mods may run in our state. pollnet self-sanitises the state.
+dofile_once("mods/streamer_wands/files/lib/pollnet.lua")
+
 dofile_once("mods/streamer_wands/files/scripts/materials.lua")
 function is_valid_entity(entity_id)
     return entity_id ~= nil and entity_id ~= 0
@@ -43,6 +77,9 @@ function OnWorldPostUpdate()
 end
 
 function OnPlayerSpawned(player_entity)
+    if checked and safe_mod_above then
+        GamePrint("Streamer Wands: for your security, move this mod to the top of your mod list.")
+    end
     dofile("mods/streamer_wands/files/ws/ws.lua")
 end
 

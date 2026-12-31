@@ -4,10 +4,15 @@
 //
 // A download is one of those zips with the files that differ per streamer and per server added:
 //
-//   token.lua           the streamer's mod token
-//   version.lua         the release's version, which the mod reports back
-//   stats.lua           the streamer's kill statistics, when they uploaded their stats file
-//   files/ws/host.lua   the websocket address of this server
+//   version.lua            the release's version, which the mod reports back
+//   stats.lua              the streamer's kill statistics, when they uploaded their stats file
+//   files/ws/host.secret   the websocket address of this server, ending in the streamer's mod token
+//
+// Versions before 1.2.12 read the address and the token from Lua files instead, which any other
+// mod in the game can read too. They get these in place of host.secret:
+//
+//   token.lua              the streamer's mod token
+//   files/ws/host.lua      the websocket address of this server
 //
 // The release's own entries are copied into the download as they are, still compressed. Only
 // the added files are compressed per download.
@@ -20,6 +25,8 @@ import semver from 'semver';
 import { websocketOrigin } from './ws.ts';
 
 const FOLDER = 'streamer_wands';
+/** The first version that reads its address and token from host.secret. */
+const FIRST_WITH_HOST_SECRET = '1.2.12';
 const RELEASE_FILE = /^streamer_wands--(.+)\.zip$/;
 
 /** What a release zip of this version is called, in the releases directory and as a download. */
@@ -55,10 +62,11 @@ export function loadReleases(options: {
     }
     if (zips.size === 0) throw new Error(`no mod releases in ${dir}`);
 
-    // The mod appends its token to make the full address.
+    const origin = websocketOrigin(publicUrl);
+    // For the versions without host.secret. The mod appends its token to make the full address.
     const hostLua = [
         'local token = dofile("mods/streamer_wands/token.lua")',
-        `HOST_URL = "${websocketOrigin(publicUrl)}/" .. token`,
+        `HOST_URL = "${origin}/" .. token`,
         '',
     ].join('\n');
 
@@ -71,10 +79,15 @@ export function loadReleases(options: {
             const release = zips.get(version);
             if (!release) return null;
             const zip = await JSZip.loadAsync(release);
-            zip.file(`${FOLDER}/token.lua`, `return "${token}"`);
             zip.file(`${FOLDER}/version.lua`, `return "${version}"`);
             zip.file(`${FOLDER}/stats.lua`, statsLua ?? 'stats = {}');
-            zip.file(`${FOLDER}/files/ws/host.lua`, hostLua);
+            if (semver.gte(version, FIRST_WITH_HOST_SECRET)) {
+                // The token must be in no other file: this is the one that other mods cannot read.
+                zip.file(`${FOLDER}/files/ws/host.secret`, `${origin}/${token}`);
+            } else {
+                zip.file(`${FOLDER}/token.lua`, `return "${token}"`);
+                zip.file(`${FOLDER}/files/ws/host.lua`, hostLua);
+            }
             // DEFLATE is how the releases are compressed, and naming it here is what makes
             // JSZip copy their entries through untouched rather than inflate them.
             return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });

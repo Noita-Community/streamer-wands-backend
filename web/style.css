@@ -493,6 +493,12 @@ div.prose {
     max-width: 65ch;
 }
 
+.callout {
+    padding: 0.75rem 1rem;
+    border: var(--border-color);
+    border-radius: 3px;
+}
+
 .main {
     background-color: black;
 }

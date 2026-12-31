@@ -2,10 +2,8 @@ dofile("mods/streamer_wands/files/scripts/utils.lua")
 if not async then
     dofile("mods/streamer_wands/files/scripts/coroutines.lua")
 end
-dofile_once("mods/streamer_wands/files/lib/pollnet.lua")
-dofile("mods/streamer_wands/files/ws/host.lua")
 
-local main_socket = wslib.open_ws(HOST_URL)
+local main_socket = wslib.open_ws()
 local reconnect = false
 local count = 0
 local retries = 0
@@ -38,7 +36,7 @@ end
 _ws_main = function()
     if not main_socket then
         if reconnect and retries < 10 and count % 300 == 0 then
-            main_socket = wslib.open_ws(HOST_URL)
+            main_socket = wslib.open_ws()
             reconnect = false
             retries = retries + 1
         end
@@ -46,7 +44,7 @@ _ws_main = function()
         return
     end
 
-    local happy, msg = main_socket:poll()
+    local happy = main_socket:poll()
 
     if not happy and count % 1200 == 0 then
         main_socket = nil
