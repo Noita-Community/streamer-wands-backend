@@ -33,6 +33,8 @@ local function init()
   -- are edited, we aren't broken.
   local assert = assert
   local error = error
+  local getmetatable = getmetatable
+  local newproxy = newproxy -- also removed from the globals below
   local setmetatable = setmetatable
   local type = type
 
@@ -42,34 +44,24 @@ local function init()
     assert(_ctx ~= nil)
   end
 
-  -- A very simple empty immutable singleton table.
-  local immutable_mt = {}
-  -- * Disallow adding new fields.
-  function immutable_mt:__newindex() error("This object cannot be modified") end
-  local immutable = setmetatable({}, immutable_mt)
-  -- * Disallow setmetatable, and hide immutable_mt itself from
-  --   getmetatable(immutable).
-  immutable_mt.__metatable = immutable
-
   local function wrap(real)
-    -- Code outside of here has no direct access to "real", which is what
-    -- actually holds our data.
-    local dummy = {}
-    local mt = {
-      -- Prevent alteration of our dummy.
-      -- It's not really harmful to allow this, but it's simpler to reason about
-      -- if we don't.
-      __newindex = immutable_mt.__newindex,
-      -- Prevent access to/replacement of this metatable.
-      __metatable = immutable,
-      -- The functions all get called with self == dummy. Replace it with real.
+    -- Code outside of here only gets an empty userdata, so it has no access to
+    -- "real", which is what actually holds our data. A table would not do:
+    -- rawset ignores __newindex on a table, but refuses a userdata.
+    local proxy = newproxy(true)
+    local mt = getmetatable(proxy)
+    -- The functions all get called with self == proxy. Replace it with real.
+    -- This is a separate table from mt so that proxy.__index doesn't return mt.
+    mt.__index = {
       poll = function() return real:poll() end,
       status = function() return real:status() end,
       send = function(_self, msg) return real:send(msg) end,
       close = function() return real:close() end,
     }
-    mt.__index = mt
-    return setmetatable(dummy, mt)
+    mt.__newindex = function() error("This object cannot be modified") end
+    -- Hide mt from getmetatable. Must be last, as it hides it from us too.
+    mt.__metatable = false
+    return proxy
   end
 
   local socket_mt = {}
@@ -80,7 +72,7 @@ local function init()
     local real = setmetatable({}, socket_mt)
     real._socket = pollnet.pollnet_open_ws(_ctx, HOST_URL)
     real._status = "unpolled"
-    -- Use a dummy object to prevent malicious code from, for instance, editing
+    -- Use a proxy object to prevent malicious code from, for instance, editing
     -- real._socket, and controlling input to the FFI.
     return wrap(real)
   end
