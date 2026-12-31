@@ -97,7 +97,7 @@ function socket_mt:poll()
   elseif res == "opening" then
     return true
   elseif res == "error" then
-    self._socket = nil -- hmm
+    self:close()
     return false
   elseif res == "closed" then
     return false

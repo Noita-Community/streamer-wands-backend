@@ -48,7 +48,6 @@ _ws_main = function()
     local happy = main_socket:poll()
 
     if not happy and count % 1200 == 0 then
-        main_socket:close()
         main_socket = nil
         reconnect = true
         increase_count()
