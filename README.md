@@ -8,6 +8,24 @@ display name, but does not grant any access to your Twitch account.
 Streamer Wands requires installation as an "unsafe" mod since it establishes a websocket to a remote server to send updates when your wands or spell change.
 See the [Noita Wiki](https://noita.wiki.gg/wiki/How_to_install_mods#Manual) for instructions on manually installing a mod.
 
+# Load order and security
+
+**Keep Streamer Wands up to date, and at the top of your mod list.** In Noita's Mods menu, click "Move up" next to Streamer Wands until it is first.
+New mods are added at the bottom of the list, so you will probably need to do this after installing.
+
+Noita normally limits what mods can do. Streamer Wands has to be an "unsafe" mod, without those limits, to connect to the website. But Noita also lets
+mods change each other's code, so a "safe" mod can try to run its own code inside Streamer Wands and gain full access to your computer. This includes mods
+from the Steam Workshop.
+
+From version 1.2.12, Streamer Wands gives up its extra access as soon as it has loaded, before mods below it can use it. It cannot protect itself from mods
+above it, because they run first and can replace its code. Older versions are not protected in any position.
+
+Other "unsafe" mods can go above Streamer Wands if they need to, since they already have full access to your computer. Only install unsafe mods from people
+you trust.
+
+Streamer Wands may show a reminder in the game if it notices a "safe" mod above it. **Do not rely on this reminder:** a malicious mod above Streamer Wands can
+turn it off. Not seeing it does not mean that your load order is right or that your mods are safe.
+
 # Mod status
 
 No future feature development is planned by the maintainer, but pull requests are welcomed. Read on for development information.

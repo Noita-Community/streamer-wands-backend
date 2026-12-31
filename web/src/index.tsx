@@ -70,6 +70,15 @@ function Download({ user, versions }: { user: User; versions: string[] }) {
                     optionally upload your stats file below to download a bundle that includes all
                     of your enemy progress.
                 </p>
+                <p class="callout">
+                    <strong>Put Streamer Wands at the top of your mod list.</strong> Otherwise,
+                    other mods, including Steam Workshop mods, could use it to get full access to
+                    your computer. If you have a version older than 1.2.12, please update: load
+                    order does not protect older versions.{' '}
+                    <a href="https://github.com/Noita-Community/streamer-wands-backend#load-order-and-security">
+                        Why this matters, and how to do it
+                    </a>
+                </p>
             </div>
             <div class="prose releases">
                 <h1>Customized mod bundle for {user.display_name}:</h1>
