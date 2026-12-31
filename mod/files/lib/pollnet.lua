@@ -33,6 +33,10 @@ local function Socket()
 end
 
 local function open_ws(url)
+  if type(url) ~= "string" then error("URL must be a string") end
+  if url ~= "wss://onlywands.com/" and url ~= "wss://dev.onlywands.com" then
+    error("URL " .. url .. " not recognised")
+  end
   init_ctx()
   local self = Socket()
   if not scratch_size then scratch_size = 64000 end
