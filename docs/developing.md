@@ -36,7 +36,7 @@ pnpm dev
 
 `pnpm dev` (`scripts/dev.sh`) generates the other secrets the first time, keeps the database in `data/`, and restarts the server when its sources change. The frontend is not rebuilt by it.
 
-To work on the mod: change `mod/`, run `pnpm release`, restart `pnpm dev`, and download the mod from your local site. The download's `files/ws/host.lua` points at the site it came from, so the mod connects to your local server. Do not commit a real token in `mod/token.lua`.
+To work on the mod: change `mod/`, run `pnpm release`, restart `pnpm dev`, and download the mod from your local site. The download's `files/ws/host.secret` points at the site it came from, so the mod connects to your local server. It holds a real token: do not copy it into `mod/`.
 
 ## Checks
 
@@ -82,7 +82,7 @@ The server does not defend against hostile payloads in depth, since the streamer
 There are two mechanisms, and they are separate:
 
 - **Website login**: Twitch OAuth, no scopes requested, then a signed cookie. No session store. See `twitch.ts` and `session.ts`.
-- **The mod token**: a JWT signed at download and written into the zip as `token.lua`. The mod presents it as the websocket path. Its format must not change while installed mods carry it. See `token.ts`.
+- **The mod token**: a JWT signed at download and written into the zip at the end of the address in `files/ws/host.secret`, which the game does not let other mods read (versions before 1.2.12 have it in `token.lua`, which it does). The mod presents it as the websocket path. Its format must not change while installed mods carry it. See `token.ts`.
 
 A Twitch account has three names, all stored on the `streamers` row:
 

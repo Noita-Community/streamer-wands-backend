@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import JSZip from 'jszip';
 
 import { loadReleases } from '../server/releases.ts';
 
@@ -40,6 +41,36 @@ describe('releases', () => {
     it('refuses to start with a release whose version it cannot order', () => {
         add('streamer_wands--latest.zip');
         assert.throws(load, /"latest" is not a semantic version/);
+    });
+
+    it('puts the token where each version looks for it, and nowhere else', async () => {
+        const packed = new JSZip();
+        packed.file('streamer_wands/token.lua', 'placeholder');
+        const release = await packed.generateAsync({ type: 'nodebuffer' });
+        for (const version of ['1.2.11', '1.2.12']) {
+            writeFileSync(join(dir, `streamer_wands--${version}.zip`), release);
+        }
+        /** The files of a download that have the token or the address in them. */
+        const personal = async (version: string) => {
+            const download = await load().build(version, { token: 'TOKEN', statsLua: null });
+            const files = Object.values((await JSZip.loadAsync(download!)).files);
+            const found: Record<string, string> = {};
+            for (const file of files.filter((f) => !f.dir)) {
+                const text = await file.async('string');
+                if (/TOKEN|wss?:/.test(text)) found[file.name] = text;
+            }
+            return found;
+        };
+
+        assert.deepEqual(await personal('1.2.11'), {
+            'streamer_wands/token.lua': 'return "TOKEN"',
+            'streamer_wands/files/ws/host.lua':
+                'local token = dofile("mods/streamer_wands/token.lua")\n' +
+                'HOST_URL = "wss://example.com/" .. token\n',
+        });
+        assert.deepEqual(await personal('1.2.12'), {
+            'streamer_wands/files/ws/host.secret': 'wss://example.com/TOKEN',
+        });
     });
 
     it('refuses to start with no releases at all', () => {
