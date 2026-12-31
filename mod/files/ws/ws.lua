@@ -45,7 +45,7 @@ _ws_main = function()
         return
     end
 
-    local happy, msg = main_socket:poll()
+    local happy = main_socket:poll()
 
     if not happy and count % 1200 == 0 then
         main_socket:close()

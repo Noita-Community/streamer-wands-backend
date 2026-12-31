@@ -6,8 +6,6 @@ unsigned int pollnet_open_ws(struct pnctx* ctx, const char* url);
 void pollnet_close(struct pnctx* ctx, unsigned int handle);
 void pollnet_send(struct pnctx* ctx, unsigned int handle, const char* msg);
 unsigned int pollnet_update(struct pnctx* ctx, unsigned int handle);
-int pollnet_get(struct pnctx* ctx, unsigned int handle, char* dest, unsigned int dest_size);
-int pollnet_get_error(struct pnctx* ctx, unsigned int handle, char* dest, unsigned int dest_size);
 ]]
 
 local POLLNET_RESULT_CODES = {
@@ -34,47 +32,35 @@ local function Socket()
   return setmetatable({}, {__index = socket_mt})
 end
 
-local function open_ws(url, scratch_size)
+local function open_ws(url)
   init_ctx()
   local self = Socket()
   if not scratch_size then scratch_size = 64000 end
   self._socket = pollnet.pollnet_open_ws(_ctx, url)
-  self._scratch = ffi.new("int8_t[?]", scratch_size)
-  self._scratch_size = scratch_size
   self._status = "unpolled"
   return self
-end
-
-function socket_mt:_get_message()
-  local msg_size = pollnet.pollnet_get(_ctx, self._socket, self._scratch, self._scratch_size)
-  if msg_size > 0 then
-    return ffi.string(self._scratch, msg_size)
-  else
-    return nil
-  end
 end
 
 function socket_mt:poll()
   if not self._socket then 
     self._status = "invalid"
-    return false, "invalid"
+    return false
   end
   local res = POLLNET_RESULT_CODES[pollnet.pollnet_update(_ctx, self._socket)] or "error"
   self._status = res
   if res == "hasdata" then
     self._status = "open"
-    return true, self:_get_message()
+    return true
   elseif res == "nodata" then
     self._status = "open"
     return true
   elseif res == "opening" then
-    self._status = "opening"
     return true
   elseif res == "error" then
     self._socket = nil -- hmm
-    return false, self:error_msg()
+    return false
   elseif res == "closed" then
-    return false, "closed"
+    return false
   elseif res == "newclient" then
     -- Not actually possible as we removed listen code.
     return true
@@ -92,16 +78,6 @@ function socket_mt:close()
   assert(self._socket)
   pollnet.pollnet_close(_ctx, self._socket)
   self._socket = nil
-end
-function socket_mt:error_msg()
-  if not self._socket then return "No socket!" end
-  local msg_size = pollnet.pollnet_get_error(_ctx, self._socket, self._scratch, self._scratch_size)
-  if msg_size > 0 then
-    local smsg = ffi.string(self._scratch, msg_size)
-    return smsg
-  else
-    return nil
-  end
 end
 
 wslib = {
