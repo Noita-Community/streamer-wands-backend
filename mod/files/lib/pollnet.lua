@@ -72,6 +72,7 @@ function socket_mt:status()
 end
 function socket_mt:send(msg)
   assert(self._socket)
+  assert(type(msg) == "string")
   pollnet.pollnet_send(_ctx, self._socket, msg)
 end
 function socket_mt:close()
