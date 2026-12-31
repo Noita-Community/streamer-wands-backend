@@ -34,23 +34,15 @@ local function Socket()
   return setmetatable({}, {__index = socket_mt})
 end
 
-function socket_mt:_open(scratch_size, opener, ...)
+local function open_ws(url, scratch_size)
   init_ctx()
-  if self._socket then self:close() end
+  local self = Socket()
   if not scratch_size then scratch_size = 64000 end
-  if type(opener) == "number" then
-    self._socket = opener
-  else
-    self._socket = opener(_ctx, ...)
-  end
+  self._socket = pollnet.pollnet_open_ws(_ctx, url)
   self._scratch = ffi.new("int8_t[?]", scratch_size)
   self._scratch_size = scratch_size
   self._status = "unpolled"
   return self
-end
-
-function socket_mt:open_ws(url, scratch_size)
-  return self:_open(scratch_size, pollnet.pollnet_open_ws, url)
 end
 
 function socket_mt:_get_message()
@@ -110,10 +102,6 @@ function socket_mt:error_msg()
   else
     return nil
   end
-end
-
-local function open_ws(url, scratch_size)
-  return Socket():open_ws(url, scratch_size)
 end
 
 wslib = {
