@@ -114,6 +114,31 @@ function socket_mt:close()
   self._socket = nil
 end
 
+-- The one global we expose.
 wslib = {
   open_ws = open_ws, 
 }
+
+-- Hide the ffi module; we have a local for it which keeps it alive via our
+-- closures, so this doesn't break anything.
+package.loaded["ffi"] = nil
+-- strip all unsafe symbols from our state, so that after this the mod is
+-- effectively "safe" except for what open_ws exposes.
+package = nil
+module = nil
+require = nil
+local collectgarbage_old = collectgarbage
+collectgarbage = nil
+dofile = nil
+gcinfo = nil
+load = nil
+loadstring = nil
+newproxy = nil
+io = nil
+os = nil
+debug = nil
+
+-- Just make sure garbage is collected early, to make any errors it might cause
+-- happen sooner.
+collectgarbage_old()
+collectgarbage_old = nil
