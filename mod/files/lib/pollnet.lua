@@ -27,10 +27,38 @@ local function init_ctx()
   assert(_ctx ~= nil)
 end
 
-local socket_mt = {}
-local function Socket()
-  return setmetatable({}, {__index = socket_mt})
+-- A very simple empty immutable singleton table.
+local immutable_mt = {}
+-- * Disallow adding new fields.
+function immutable_mt:__newindex() error("This object cannot be modified") end
+local immutable = setmetatable({}, immutable_mt)
+-- * Disallow setmetatable, and hide immutable_mt itself from
+--   getmetatable(immutable).
+immutable_mt.__metatable = immutable
+
+local function wrap(real)
+  -- Code outside of here has no direct access to "real", which is what
+  -- actually holds our data.
+  local dummy = {}
+  local mt = {
+    -- Prevent alteration of our dummy.
+    -- It's not really harmful to allow this, but it's simpler to reason about
+    -- if we don't.
+    __newindex = immutable_mt.__newindex,
+    -- Prevent access to/replacement of this metatable.
+    __metatable = immutable,
+    -- The functions all get called with self == dummy. Replace it with real.
+    poll = function() return real:poll() end,
+    status = function() return real:status() end,
+    send = function(_self, msg) return real:send(msg) end,
+    close = function() return real:close() end,
+  }
+  mt.__index = mt
+  return setmetatable(dummy, mt)
 end
+
+local socket_mt = {}
+socket_mt.__index = socket_mt
 
 local function open_ws(url)
   if type(url) ~= "string" then error("URL must be a string") end
@@ -38,11 +66,12 @@ local function open_ws(url)
     error("URL " .. url .. " not recognised")
   end
   init_ctx()
-  local self = Socket()
-  if not scratch_size then scratch_size = 64000 end
-  self._socket = pollnet.pollnet_open_ws(_ctx, url)
-  self._status = "unpolled"
-  return self
+  local real = setmetatable({}, socket_mt)
+  real._socket = pollnet.pollnet_open_ws(_ctx, url)
+  real._status = "unpolled"
+  -- Use a dummy object to prevent malicious code from, for instance, editing
+  -- real._socket, and controlling input to the FFI.
+  return wrap(real)
 end
 
 function socket_mt:poll()
