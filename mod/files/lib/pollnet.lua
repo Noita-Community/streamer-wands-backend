@@ -96,6 +96,7 @@ local function init()
       self:close()
       return false
     elseif res == "closed" then
+      self:close()
       return false
     elseif res == "newclient" then
       -- Not actually possible as we removed listen code.
