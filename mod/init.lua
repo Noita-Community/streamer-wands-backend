@@ -1,3 +1,7 @@
+-- pollnet MUST BE FIRST as after the first dofile completes, arbitrary code
+-- from other mods may run in our state. pollnet self-sanitises the state.
+dofile_once("mods/streamer_wands/files/lib/pollnet.lua")
+
 dofile_once("mods/streamer_wands/files/scripts/materials.lua")
 function is_valid_entity(entity_id)
     return entity_id ~= nil and entity_id ~= 0
