@@ -21,6 +21,13 @@ local POLLNET_RESULT_CODES = {
 local pollnet = ffi.load("mods\\streamer_wands\\bin\\pollnet")
 local _ctx = nil
 
+-- Store some globals which could affect our correctness locally, so if they
+-- are edited, we aren't broken.
+local assert = assert
+local error = error
+local setmetatable = setmetatable
+local type = type
+
 local function init_ctx()
   if _ctx then return end
   _ctx = ffi.gc(pollnet.pollnet_init(), pollnet.pollnet_shutdown)
@@ -129,7 +136,6 @@ module = nil
 require = nil
 local collectgarbage_old = collectgarbage
 collectgarbage = nil
-dofile = nil
 gcinfo = nil
 load = nil
 loadstring = nil
